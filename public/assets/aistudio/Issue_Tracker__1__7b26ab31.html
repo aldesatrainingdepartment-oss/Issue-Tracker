@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Issue Tracker</title>
+<meta name="claude:search" content="An issue tracker for logging customer interactions. Staff submit a report with customer name, account number, contact date and agent, and are told when an account was logged before. Anyone with access can view and export the reports.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f2;--card:#fff;--ink:#10292b;--mute:#4f6769;--line:#c4d4d2;--go:#0b6e69;--on:#fff;--warn:#ffd766;--bad:#a8261b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1c1e;--card:#162a2d;--ink:#e6f1ef;--mute:#9db8b5;--line:#31504f;--go:#4fc7bb;--on:#062422;--bad:#ff958a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1c1e;--card:#162a2d;--ink:#e6f1ef;--mute:#9db8b5;--line:#31504f;--go:#4fc7bb;--on:#062422;--bad:#ff958a}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:48px 20px}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.05;margin:0 0 12px}
+h1{font-size:clamp(2.6rem,10vw,4.6rem);font-weight:800}
+p{color:var(--mute);margin:0 0 24px}
+button,input{font:inherit;border-radius:6px}
+button{background:var(--go);color:var(--on);border:1px solid var(--go);padding:12px 20px;font-weight:600;cursor:pointer}
+button.alt{background:none;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+form,.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px}
+label{display:block;font-weight:600;margin-bottom:16px}
+input{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.err{color:var(--bad);margin:12px 0 0}
+dialog{border:0;border-top:10px solid var(--warn);border-radius:10px;background:var(--card);color:var(--ink);max-width:420px;padding:24px}
+dialog::backdrop{background:#0008}
+.wrap{overflow-x:auto;margin-top:20px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+body{min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+main{width:100%;text-align:center}
+.row{justify-content:center}
+input,th,td{text-align:center}
+dialog{text-align:center}
+textarea{display:block;width:100%;margin-top:6px;padding:11px;font:inherit;font-weight:400;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical}
+td:last-child{white-space:pre-wrap;min-width:220px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+  <h1>Issue Tracker</h1>
+  <p>Log issues only related to Double charges due to Travede Sync</p>
+  <div class="row"><button id="start">Submit a Report</button><button class="alt" id="adminBtn">View reports</button></div>
+  <p class="err" id="status" role="status">Connecting…</p>
+</section>
+
+<section id="report" hidden>
+  <h2>Submit a Report</h2>
+  <form id="form">
+    <label>Customer name<input name="customer" required maxlength="120"></label>
+    <label>Account number<input name="account" required inputmode="numeric" pattern="[0-9]{1,6}" title="Up to 6 digits" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)"></label>
+    <label>Contact date<input name="date" type="date" required></label>
+    <label>Agent who handled the interaction<input name="agent" required maxlength="120"></label>
+    <label>Note about the interaction (optional)<textarea name="note" rows="4" maxlength="2000"></textarea></label>
+    <div class="row"><button id="send">Submit report</button><button type="button" class="alt back">Back</button></div>
+    <p class="err" id="formErr" role="alert"></p>
+  </form>
+</section>
+
+<section id="done" hidden>
+  <h2>Report submitted</h2>
+  <p id="doneText"></p>
+  <div class="row"><button id="again">Submit another report</button><button class="alt back">Home</button></div>
+</section>
+
+<section id="admin" hidden>
+  <h2>Tracked accounts</h2>
+  <div class="row"><button id="csv" disabled>Download CSV</button><button class="alt back">Back</button></div>
+  <p class="err" id="adminMsg" role="status"></p>
+  <div class="wrap"><table><thead><tr><th>Customer<th>Account no.<th>Contact date<th>Agent<th>Times logged<th>Submitted<th>Note</thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<dialog id="dup">
+  <h2 id="dupTitle"></h2>
+  <p>This account is already on the tracker. Submit to log it again.</p>
+  <div class="row"><button id="yes">Submit report</button><button class="alt" id="no">Go back</button></div>
+</dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let db=null,dl=null,usr=null,data=[];
+const show=id=>["home","report","done","admin"].forEach(s=>$(s).hidden=s!==id);
+const ord=n=>n+(n%100>10&&n%100<14?"th":["th","st","nd","rd"][n%10]||"th");
+const norm=a=>a.replace(/[\s-]/g,"").toUpperCase();
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+async function hash(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const open_=()=>{$("form").reset();$("form").date.value=today();$("formErr").textContent="";show("report")};
+$("start").onclick=$("again").onclick=open_;
+document.querySelectorAll(".back").forEach(b=>b.onclick=()=>show("home"));
+
+function ask(n){return new Promise(res=>{
+  const d=$("dup");$("dupTitle").textContent="This is the "+ord(n)+" time this account has been logged";
+  $("yes").onclick=()=>d.close("yes");$("no").onclick=()=>d.close("no");
+  d.returnValue="";d.onclose=()=>res(d.returnValue==="yes");d.showModal();
+})}
+
+$("form").onsubmit=async e=>{
+  e.preventDefault();
+  const f=e.target,err=$("formErr");err.textContent="";
+  const r={customer:f.customer.value.trim(),account:norm(f.account.value),date:f.date.value,agent:f.agent.value.trim(),note:f.note.value.trim()};
+  if(!r.customer||!r.account||!r.agent){err.textContent="Fill in every field.";return}
+  if(!db||!usr){err.textContent="Reports can’t be saved here. Sign in and open the shared link.";return}
+  $("send").disabled=true;
+  try{
+    const h=await hash(r.account),path="hits/"+h+"/e";
+    const n=(await db.collection(path).get()).docs.length+1;
+    if(n>1&&!(await ask(n)))return;
+    const id=crypto.randomUUID();
+    r.at=new Date().toISOString();
+    const me="reports/"+await usr.id();
+    await db.doc(me).set({at:r.at});
+    await db.doc(me+"/items/"+id).set(r);
+    await db.doc(path+"/"+id).set({at:r.at});
+    $("doneText").textContent=n>1?"Logged as the "+ord(n)+" report for this account.":"This is the first report for this account.";
+    show("done");
+  }catch(x){err.textContent="The report wasn’t saved. Check your connection, or ask the owner for permission to submit."}
+  finally{$("send").disabled=false}
+};
+
+$("adminBtn").onclick=async()=>{
+  if(!db)return;
+  show("admin");$("adminMsg").textContent="Loading…";$("rows").textContent="";$("csv").disabled=true;
+  try{
+    const people=await db.collection("reports").get();
+    const sets=await Promise.all(people.docs.map(p=>db.collection("reports/"+p.id+"/items").get()));
+    data=sets.flatMap(s=>s.docs.map(d=>({...d.data()}))).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+    const c=new Map();data.forEach(r=>{c.set(r.account,(c.get(r.account)||0)+1);r.n=c.get(r.account)});
+    [...data].reverse().forEach(r=>{const tr=$("rows").insertRow();[r.customer,r.account,r.date,r.agent,ord(r.n),new Date(r.at).toLocaleString(),r.note||""].forEach(v=>tr.insertCell().textContent=v)});
+    $("adminMsg").textContent=data.length?"":"No reports yet.";
+    $("csv").disabled=!(dl&&data.length);
+  }catch(x){$("adminMsg").textContent="Reports couldn’t be loaded. Try again."}
+};
+
+$("csv").onclick=async()=>{
+  const q=v=>{v=String(v??"");if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const acct=a=>/^\d+$/.test(a)?'="'+a+'"':q(a);
+  const lines=["Customer,Account number,Contact date,Agent,Occurrence,Submitted (UTC),Note",...data.map(r=>[q(r.customer),acct(r.account),q(r.date),q(r.agent),r.n,q(r.at),q(r.note)].join(","))];
+  try{await dl.save({filename:"tracked-accounts-"+today()+".csv",data:"\ufeff"+lines.join("\r\n")})}catch(x){$("adminMsg").textContent="The download didn’t finish. Try again."}
+};
+
+(async()=>{
+  try{
+    if(window.claude){
+      db=await claude.use("db");dl=await claude.use("downloads");
+      usr=await claude.use("user");
+      
+    }
+  }catch(x){}
+  $("status").textContent=db?"":"Sign in and open the shared link to submit reports.";
+})();
+</script>
+</body>
+</html>

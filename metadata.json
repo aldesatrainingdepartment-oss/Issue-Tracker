@@ -1,0 +1,6 @@
+{
+  "name": "Issue Tracker",
+  "description": "Track customer interactions related to double charges due to Travede Sync, flag repeat accounts, view reports, and export CSV records.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

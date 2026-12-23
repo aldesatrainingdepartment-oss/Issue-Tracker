@@ -1,0 +1,76 @@
+{
+  "entities": {
+    "IssueReport": {
+      "title": "Issue Report",
+      "description": "A logged customer interaction regarding a double charge caused by Travede Sync.",
+      "type": "object",
+      "properties": {
+        "customer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Customer full name."
+        },
+        "account": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6,
+          "pattern": "^[0-9]{1,6}$",
+          "description": "Normalized numeric customer account number (up to 6 digits)."
+        },
+        "accountHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of the normalized account number."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Contact date in YYYY-MM-DD format."
+        },
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Staff member who handled the interaction."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000,
+          "description": "Optional interaction note."
+        },
+        "issueType": {
+          "type": "string",
+          "enum": ["travede_double_charge"],
+          "description": "Issue scope classification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was created."
+        }
+      },
+      "required": [
+        "customer",
+        "account",
+        "accountHash",
+        "date",
+        "agent",
+        "note",
+        "issueType",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/IssueReport" },
+      "description": "Public append-only ledger of Travede Sync double-charge customer reports (no login required; updates and deletes blocked)."
+    }
+  }
+}
