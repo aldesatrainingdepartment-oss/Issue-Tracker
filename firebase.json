@@ -1,9 +1,6 @@
 {
-  "firestore": {
-    "database": "ai-studio-372ca507-a39b-4e0b-8abe-ef9723ca30e1",
-    "rules": "firestore.rules"
-  },
   "hosting": {
+    "site": "aldesa-issue-tracker",
     "public": "dist",
     "ignore": [
       "firebase.json",
