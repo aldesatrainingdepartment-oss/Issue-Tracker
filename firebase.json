@@ -1,6 +1,5 @@
 {
   "hosting": {
-    "site": "aldesa-issue-tracker",
     "public": "dist",
     "ignore": [
       "firebase.json",
